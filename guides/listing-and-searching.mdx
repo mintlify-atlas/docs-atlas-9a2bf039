@@ -1,0 +1,104 @@
+---
+title: "Browse and search available templates"
+description: "Use boilerplates list and search commands to discover templates across all configured libraries. Filter by ID string to narrow results quickly."
+---
+
+Every module in Boilerplates exposes the same set of discovery commands, so the workflow you learn for `compose` applies equally to `ansible`, `helm`, `kubernetes`, `terraform`, and every other registered module. The commands below let you browse the full template catalog, narrow it down by keyword, and inspect a specific template's metadata, variables, and file structure before you generate anything.
+
+## Listing all templates
+
+Run `list` to print every template available in the configured libraries for a given module.
+
+```bash
+boilerplates compose list
+```
+
+The output is a rich table with five columns: **ID**, **Name**, **Tags**, **Version**, and **Library**. The Library column uses a colour-coded icon to distinguish git-backed libraries (shown in blue) from local static libraries (shown in yellow), which is useful at a glance when you have more than one source configured.
+
+### Raw output
+
+Pass `--raw` to switch from the rich table to a plain tab-separated format. Each line contains the fields `ID`, `Name`, `Tags`, `Version`, and `Library` separated by tab characters. This is easier to pipe into `awk`, `cut`, or `grep`.
+
+```bash
+boilerplates compose list --raw
+```
+
+Example output:
+
+```text
+nginx    Nginx    web,proxy    v1.2.0    default
+traefik  Traefik  proxy        v1.1.0    default
+whoami   Whoami   testing      v1.0.0    local
+```
+
+## Searching by keyword
+
+`search` filters the template list to entries whose ID contains the given substring (case-insensitive). It produces the same rich table as `list`.
+
+```bash
+boilerplates compose search <query>
+```
+
+For example, to find all templates whose ID contains `traefik`:
+
+```bash
+boilerplates compose search traefik
+```
+
+The same filter works for every other module:
+
+```bash
+boilerplates helm search cert
+boilerplates kubernetes search ingress
+```
+
+## Showing template details
+
+`show` loads a single template and prints its full metadata header, file tree, and variables table.
+
+```bash
+boilerplates compose show <id>
+```
+
+The output includes:
+
+- **Header** — template name, description, author, version, and which library it came from
+- **File tree** — every file that will be generated, including nested directories
+- **Variables table** — all configurable variables, their types, defaults, and whether they are sensitive (masked)
+
+### Previewing with variable overrides
+
+Pass `--var KEY=VALUE` (repeatable) to override specific variables before the details are displayed. This is a quick way to see how conditional sections and dependent variables behave for a particular configuration without running a full generation.
+
+```bash
+boilerplates compose show traefik --var traefik_enabled=true --var traefik_host=proxy.example.com
+```
+
+You can also load overrides from a YAML file with `--var-file`:
+
+```bash
+boilerplates compose show traefik --var-file vars.yaml
+```
+
+## Qualified template IDs
+
+When the same template slug exists in more than one configured library, Boilerplates disambiguates them with qualified IDs in the format `slug.library-name`. For example, if a template called `alloy` exists in both the `default` and `local` libraries, the list output will show:
+
+```text
+alloy.default   Alloy   ...   default
+alloy.local     Alloy   ...   local
+```
+
+You can pass either form to `show` or `generate`:
+
+```bash
+# Uses the highest-priority library (first in config)
+boilerplates compose show alloy
+
+# Explicitly targets the local library
+boilerplates compose show alloy.local
+```
+
+<Note>
+Qualified IDs only appear when a conflict exists. If a template slug is unique across all libraries, the plain unqualified ID is used.
+</Note>

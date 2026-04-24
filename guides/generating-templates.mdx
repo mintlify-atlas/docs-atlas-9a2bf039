@@ -1,0 +1,150 @@
+---
+title: "Generate infrastructure files from templates"
+description: "Generate ready-to-use configuration files from a Boilerplates template using interactive prompts or CLI variable overrides, with optional SSH deployment."
+---
+
+The `generate` command renders a template into concrete, environment-specific files. It merges template-defined defaults, your saved config defaults, any variable file you supply, and inline `--var` flags into a final set of values, then writes every file in the template's `files/` directory to a local directory or uploads them to a remote server over SSH.
+
+## Basic usage
+
+```bash
+boilerplates compose generate <id>
+```
+
+If you omit `--output`, Boilerplates prompts you for a destination directory during the interactive workflow. You can also let it default to a folder named after the template slug in the current working directory.
+
+### Specifying the output directory
+
+Use `--output` (or `-o`) to write the generated files to a specific local directory:
+
+```bash
+boilerplates compose generate nginx --output ./my-nginx-server
+```
+
+The directory is created automatically if it does not exist. If the directory already exists and is not empty, Boilerplates warns you and asks for confirmation before overwriting any files.
+
+## Interactive workflow
+
+When no `--no-interactive` flag is present, Boilerplates guides you through the template variables section by section.
+
+<Steps>
+  <Step title="Template header">
+    The CLI prints the template's name, description, version, and file tree so you can see exactly what will be generated.
+  </Step>
+  <Step title="Section-by-section prompts">
+    Variables are grouped into named sections (for example, "General", "Traefik", "Volumes"). Optional sections that have a toggle variable ask you first whether to enable the section at all. If you decline, the section is skipped entirely.
+  </Step>
+  <Step title="Sensitive values">
+    Variables marked `sensitive: true` — such as passwords and API keys — are masked during input and never displayed in plain text in the terminal.
+  </Step>
+  <Step title="Confirmation and generation">
+    After all sections are complete, Boilerplates renders the template and writes the files to the output directory.
+  </Step>
+</Steps>
+
+## Overriding variables
+
+### Inline variable flags
+
+Pass `--var KEY=VALUE` (repeatable) to set specific values without being prompted. Variables not covered by `--var` still use their defaults or prompt interactively.
+
+```bash
+boilerplates compose generate nginx \
+  --output my-nginx-server \
+  --var service_name=nginx \
+  --var container_timezone=America/New_York
+```
+
+### Loading variables from a file
+
+Use `--var-file` (or `-f`) to load all variable values from a YAML file. This is especially useful in CI/CD pipelines or when you have many variables to set.
+
+```bash
+boilerplates compose generate traefik \
+  --output my-proxy \
+  --var-file ./vars.yaml
+```
+
+The file is a flat YAML mapping of variable names to values:
+
+```yaml
+service_name: traefik
+traefik_enabled: true
+traefik_host: proxy.example.com
+container_timezone: Europe/Berlin
+restart_policy: unless-stopped
+```
+
+### Variable precedence
+
+Values are resolved in this order, with later entries winning:
+
+1. Template defaults (defined in `template.json`)
+2. Config defaults (stored in `~/.config/boilerplates/config.yaml`)
+3. `--var-file` values
+4. `--var` flag values (highest priority)
+
+## Dry run and file preview
+
+### Dry run
+
+Add `--dry-run` to render the template and report what would be written, without actually creating any files. This is safe to run at any time.
+
+```bash
+boilerplates compose generate traefik --output my-proxy --dry-run
+```
+
+The output shows the number of files, total size, and (if `--output` points to an existing directory) how many files would be overwritten.
+
+### Showing file contents
+
+Combine `--dry-run` with `--show-files` to also print every generated file's content directly in the terminal. This lets you review the exact output before committing to disk.
+
+```bash
+boilerplates compose generate traefik --output my-proxy --dry-run --show-files
+```
+
+## Quiet mode
+
+Pass `--quiet` (or `-q`) to suppress all non-error output. Boilerplates still writes the files but produces no table, prompts, or status messages. Useful in scripting contexts where you want clean stdout.
+
+```bash
+boilerplates compose generate nginx --output my-nginx-server --quiet --no-interactive
+```
+
+## Local vs remote generation
+
+<Tabs>
+  <Tab title="Local">
+    Write generated files to a local directory:
+
+    ```bash
+    boilerplates compose generate nginx --output ./deployments/nginx
+    ```
+
+    If `--output` is omitted and you are in interactive mode, the CLI prompts you for the destination.
+  </Tab>
+  <Tab title="Remote (SSH)">
+    Upload generated files directly to a remote server over SSH. Pass `--remote` with the SSH host name or alias (as it appears in your SSH config) and optionally `--remote-path` for the target directory on the server:
+
+    ```bash
+    boilerplates compose generate nginx \
+      --remote my-server \
+      --remote-path /opt/docker/nginx
+    ```
+
+    When `--remote-path` is omitted, files are uploaded to `~/<slug>` on the remote host.
+  </Tab>
+</Tabs>
+
+## Complete example
+
+The following command generates a Traefik reverse-proxy stack non-interactively with multiple variable overrides and writes it to a local directory:
+
+```bash
+boilerplates compose generate traefik --output my-proxy \
+  --var service_name=traefik \
+  --var traefik_enabled=true \
+  --var traefik_host=proxy.example.com \
+  --no-interactive
+```

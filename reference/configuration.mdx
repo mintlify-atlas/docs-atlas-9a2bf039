@@ -1,0 +1,137 @@
+---
+title: "Configuration file reference"
+description: "Boilerplates stores user config at ~/.config/boilerplates/config.yaml. Manage libraries, per-module defaults, and library credentials in this file."
+---
+
+The Boilerplates CLI stores all user configuration in a single YAML file. On first run, the file is created automatically with a sensible default that points to the official template library. You can edit it by hand or let the `repo` and `defaults` commands manage it for you.
+
+## File location
+
+```
+~/.config/boilerplates/config.yaml
+```
+
+<Note>
+  If a `config.yaml` file exists in the current working directory when you run `boilerplates`, that local file is used instead of the global one. This allows per-project configuration overrides.
+</Note>
+
+## Top-level structure
+
+The config file contains three top-level keys:
+
+```yaml
+libraries: []   # List of template libraries
+defaults: {}    # Per-module default variable values
+preferences: {} # Editor and path preferences
+```
+
+## Libraries section
+
+The `libraries` key is a list of library objects. The CLI searches libraries in order — the first entry has the highest priority. When the same template ID exists in multiple libraries, the one from the first library in the list is used unless you reference the template with a qualified ID (e.g., `nginx.local`).
+
+### Git library fields
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | Yes | Unique identifier for the library. Used in `repo` commands and qualified template IDs. |
+| `type` | string | Yes | Must be `git`. |
+| `url` | string | Yes | HTTPS or SSH URL of the git repository. |
+| `branch` | string | Yes | Branch to track. Defaults to `main`. |
+| `directory` | string | Yes | Subdirectory within the repository that contains templates. Use `.` for the repo root. |
+| `enabled` | boolean | No | Set to `false` to disable the library without removing it. Defaults to `true`. |
+
+### Static library fields
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | Yes | Unique identifier for the library. |
+| `type` | string | Yes | Must be `static`. |
+| `path` | string | Yes | Absolute or `~`-prefixed path to a local directory containing templates. |
+| `enabled` | boolean | No | Set to `false` to disable the library. Defaults to `true`. |
+
+<Note>
+  Static library entries written by `repo add` include dummy `url`, `branch`, and `directory` fields for backward compatibility with older CLI versions. You can safely leave these in place.
+</Note>
+
+### Example
+
+```yaml
+libraries:
+  - name: default       # Highest priority (searched first)
+    type: git
+    url: https://github.com/christianlempa/boilerplates-library.git
+    branch: main
+    directory: .
+    enabled: true
+
+  - name: my-templates  # Second priority
+    type: git
+    url: https://github.com/user/templates.git
+    branch: main
+    directory: library
+    enabled: true
+
+  - name: local         # Lowest priority
+    type: static
+    path: ~/my-templates
+    url: ''             # Backward compatibility field
+    branch: main        # Backward compatibility field
+    directory: .        # Backward compatibility field
+    enabled: true
+```
+
+### Duplicate template handling
+
+When the same template slug exists in more than one library, the CLI assigns qualified IDs automatically:
+
+- `compose show nginx` — loads from the highest-priority library that contains it
+- `compose show nginx.local` — loads specifically from the library named `local`
+
+Within a single library, duplicate template slugs raise an error.
+
+### Synced library storage
+
+Git libraries are cloned to `~/.config/boilerplates/libraries/<name>/`. The CLI uses sparse-checkout to fetch only the configured `directory` subdirectory, avoiding unnecessary repository content.
+
+## Defaults section
+
+The `defaults` key stores per-module variable defaults as flat key-value pairs. Values here override template and module-level defaults during `generate` and `show` operations. Use the [`<module> defaults`](/reference/command-reference#module-defaults) commands to manage this section — editing by hand is also valid YAML.
+
+```yaml
+defaults:
+  compose:
+    container_timezone: America/New_York
+    restart_policy: unless-stopped
+    traefik_network: traefik
+  terraform:
+    region: us-east-1
+```
+
+**Variable precedence** from lowest to highest:
+
+1. Module spec (built-in defaults)
+2. Template spec (per-template overrides)
+3. `defaults` section in `config.yaml` ← this section
+4. `--var-file` flag
+5. `--var` flags (highest)
+
+## Preferences section
+
+The `preferences` key holds miscellaneous user preferences. These are not typically managed by CLI commands and can be set by editing the file directly.
+
+```yaml
+preferences:
+  editor: vim
+  output_dir: null
+  library_paths: []
+```
+
+## Config migration
+
+The CLI automatically migrates older configuration formats when it starts up. When a migration is applied, a notice is printed to the terminal. No manual action is required for migrations that only update the config file.
+
+<Note>
+  **v0.2.0 default library migration:** When the CLI detects that the built-in `default` library still points to `christianlempa/boilerplates` (the old monorepo), it automatically rewrites the entry to point to `christianlempa/boilerplates-library` (the dedicated template library) and sets `directory` to `.`. A startup notice is shown and you should run `boilerplates repo update` to re-sync the managed checkout to the new repository.
+</Note>
+
+Older libraries that have no `type` field are migrated to `type: git` automatically. Libraries missing a `libraries` section entirely receive a freshly created default library entry.

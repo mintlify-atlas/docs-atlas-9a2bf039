@@ -1,0 +1,447 @@
+---
+title: "CLI command reference"
+description: "Complete reference for all Boilerplates CLI commands, subcommands, and flags including module commands (compose, terraform, etc.) and repo management."
+---
+
+The Boilerplates CLI is structured around a root command (`boilerplates`) that exposes two groups of subcommands: **Configuration Commands** for managing template libraries (`repo`), and **Template Commands** for each supported module (`compose`, `swarm`, `kubernetes`, `helm`, `terraform`, `ansible`, `packer`). Every module exposes the same set of subcommands, so the patterns you learn for one module apply to all of them.
+
+## Global flags
+
+These flags apply directly to the `boilerplates` root command.
+
+| Flag | Short | Description |
+|------|-------|-------------|
+| `--version` | `-v` | Print the current version and exit. |
+| `--log-level <LEVEL>` | — | Enable logging at the specified level. Accepted values: `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`. Logging is disabled entirely when this flag is omitted. |
+| `--help` | — | Show help text and exit. |
+
+```bash
+# Print version
+boilerplates --version
+
+# Enable debug logging while running a command
+boilerplates --log-level DEBUG compose list
+```
+
+## repo commands
+
+The `repo` command group manages the template libraries that the CLI pulls templates from.
+
+<AccordionGroup>
+  <Accordion title="repo list">
+    **Synopsis**
+
+    ```bash
+    boilerplates repo list
+    ```
+
+    **Description**
+
+    Lists all libraries currently registered in `~/.config/boilerplates/config.yaml`, showing each library's name, URL or path, branch, directory, type (git or static), and availability status.
+
+    **Example**
+
+    ```bash
+    boilerplates repo list
+    ```
+  </Accordion>
+
+  <Accordion title="repo update">
+    **Synopsis**
+
+    ```bash
+    boilerplates repo update [<name>] [--verbose]
+    ```
+
+    **Description**
+
+    Syncs all configured git-based libraries by cloning them if they do not exist locally, or by pulling the latest commits if they do. Static libraries are skipped (no sync needed). When `<name>` is provided, only that library is updated.
+
+    **Arguments**
+
+    | Argument | Required | Description |
+    |----------|----------|-------------|
+    | `name` | No | Name of a specific library to update. Omit to update all libraries. |
+
+    **Flags**
+
+    | Flag | Short | Default | Description |
+    |------|-------|---------|-------------|
+    | `--verbose` | `-v` | `false` | Show per-library success or failure details in addition to the summary table. |
+
+    **Examples**
+
+    ```bash
+    # Update all libraries
+    boilerplates repo update
+
+    # Update a single library by name
+    boilerplates repo update default --verbose
+    ```
+  </Accordion>
+
+  <Accordion title="repo add">
+    **Synopsis**
+
+    ```bash
+    # Git library
+    boilerplates repo add <name> --type git --url <url> [--directory <dir>] [--branch <branch>] [--enabled/--disabled] [--sync/--no-sync]
+
+    # Static library
+    boilerplates repo add <name> --type static --path <path> [--enabled/--disabled]
+    ```
+
+    **Description**
+
+    Adds a new library to the configuration. Git libraries are cloned immediately after being added (unless `--no-sync` is passed). Static libraries point to an existing local directory and require no sync.
+
+    **Arguments**
+
+    | Argument | Required | Description |
+    |----------|----------|-------------|
+    | `name` | Yes | Unique name for the library (used to reference it in other commands). |
+
+    **Flags**
+
+    | Flag | Default | Description |
+    |------|---------|-------------|
+    | `--type <type>` | — | Library type: `git` or `static`. Required. |
+    | `--url <url>` | — | Git repository URL. Required when `--type git`. |
+    | `--path <path>` | — | Local directory path. Required when `--type static`. |
+    | `--directory <dir>` | `library` | Subdirectory within the git repository that contains templates. |
+    | `--branch <branch>` | `main` | Git branch to track. |
+    | `--enabled/--disabled` | `--enabled` | Whether the library is active. |
+    | `--sync/--no-sync` | `--sync` | Clone the git library immediately after adding. |
+
+    **Examples**
+
+    ```bash
+    # Add a remote git library
+    boilerplates repo add my-templates \
+      --type git \
+      --url https://github.com/user/templates.git \
+      --directory library \
+      --branch main
+
+    # Add a local static library
+    boilerplates repo add local --type static --path ~/my-templates
+    ```
+  </Accordion>
+
+  <Accordion title="repo remove">
+    **Synopsis**
+
+    ```bash
+    boilerplates repo remove <name> [--keep-files]
+    ```
+
+    **Description**
+
+    Removes a library from the configuration and deletes its locally synced files. Use `--keep-files` to remove only the configuration entry without touching the files on disk.
+
+    **Arguments**
+
+    | Argument | Required | Description |
+    |----------|----------|-------------|
+    | `name` | Yes | Name of the library to remove. |
+
+    **Flags**
+
+    | Flag | Default | Description |
+    |------|---------|-------------|
+    | `--keep-files` | `false` | Retain the locally cloned files; only remove the config entry. |
+
+    **Examples**
+
+    ```bash
+    # Remove a library and delete its local files
+    boilerplates repo remove my-templates
+
+    # Remove the config entry but keep local files
+    boilerplates repo remove my-templates --keep-files
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Module commands
+
+All seven modules — `compose`, `swarm`, `kubernetes`, `helm`, `terraform`, `ansible`, and `packer` — expose the same set of subcommands. Replace `<module>` in any synopsis below with the name of the module you are working with.
+
+<AccordionGroup>
+  <Accordion title="<module> list">
+    **Synopsis**
+
+    ```bash
+    boilerplates <module> list [--raw]
+    ```
+
+    **Description**
+
+    Lists all templates available for the module across all configured libraries. Output is a rich table by default; use `--raw` for plain text suitable for scripting.
+
+    **Flags**
+
+    | Flag | Default | Description |
+    |------|---------|-------------|
+    | `--raw` | `false` | Output a plain list instead of a formatted table. |
+
+    **Examples**
+
+    ```bash
+    boilerplates compose list
+    boilerplates terraform list --raw
+    ```
+  </Accordion>
+
+  <Accordion title="<module> search">
+    **Synopsis**
+
+    ```bash
+    boilerplates <module> search <query>
+    ```
+
+    **Description**
+
+    Filters the template list to entries whose ID contains `<query>`. Useful for quickly locating a template when the full ID is not known.
+
+    **Arguments**
+
+    | Argument | Required | Description |
+    |----------|----------|-------------|
+    | `query` | Yes | Substring to match against template IDs. |
+
+    **Example**
+
+    ```bash
+    boilerplates compose search nginx
+    ```
+  </Accordion>
+
+  <Accordion title="<module> show">
+    **Synopsis**
+
+    ```bash
+    boilerplates <module> show <id> [--var KEY=VALUE ...] [--var-file <path>]
+    ```
+
+    **Description**
+
+    Displays detailed metadata, variables, and file structure for the specified template. Variable overrides passed via `--var` or `--var-file` are reflected in the displayed variable values, letting you preview how the template would look before generating.
+
+    **Arguments**
+
+    | Argument | Required | Description |
+    |----------|----------|-------------|
+    | `id` | Yes | Template ID (simple or library-qualified, e.g. `nginx` or `nginx.local`). |
+
+    **Flags**
+
+    | Flag | Short | Description |
+    |------|-------|-------------|
+    | `--var KEY=VALUE` | `-v` | Override a variable value. Repeatable. |
+    | `--var-file <path>` | `-f` | Load variable overrides from a YAML file. |
+
+    **Example**
+
+    ```bash
+    boilerplates compose show nginx --var service_name=my-nginx
+    ```
+  </Accordion>
+
+  <Accordion title="<module> generate">
+    **Synopsis**
+
+    ```bash
+    boilerplates <module> generate <id> \
+      [--output/-o <dir>] \
+      [--remote <host>] [--remote-path <path>] \
+      [--interactive/--no-interactive] \
+      [--var KEY=VALUE ...] [--var-file <path>] \
+      [--dry-run] [--show-files] [--quiet/-q]
+    ```
+
+    **Description**
+
+    Renders the specified template with resolved variable values and writes the output files to a local directory or uploads them to a remote host over SSH. By default, the CLI prompts interactively for every variable that does not already have a value from config defaults, `--var-file`, or `--var`. Pass `--no-interactive` to skip all prompts and use defaults or empty values instead.
+
+    **Arguments**
+
+    | Argument | Required | Description |
+    |----------|----------|-------------|
+    | `id` | Yes | Template ID to generate. |
+
+    **Flags**
+
+    | Flag | Short | Default | Description |
+    |------|-------|---------|-------------|
+    | `--output <dir>` | `-o` | — | Local directory to write generated files into. |
+    | `--remote <host>` | `-r` | — | SSH host to upload generated files to instead of writing locally. |
+    | `--remote-path <path>` | — | `~/<slug>` | Target directory on the remote host (defaults to `~/<template-slug>`). |
+    | `--interactive/--no-interactive` | `-i`/`-n` | `--interactive` | Toggle the interactive variable prompt wizard. |
+    | `--var KEY=VALUE` | `-v` | — | Override a variable value. Repeatable. Highest precedence. |
+    | `--var-file <path>` | `-f` | — | Load variable values from a YAML file. Overrides config defaults; overridden by `--var`. |
+    | `--dry-run` | — | `false` | Preview the files that would be generated without writing anything to disk. |
+    | `--show-files` | — | `false` | Print generated file contents to stdout. Intended for use with `--dry-run`. |
+    | `--quiet` | `-q` | `false` | Suppress all non-error output. |
+
+    **Variable precedence** (lowest → highest):
+
+    1. Template defaults (`template.json`)
+    2. Config defaults (`~/.config/boilerplates/config.yaml`)
+    3. `--var-file`
+    4. `--var` flags
+
+    **Examples**
+
+    ```bash
+    # Interactive generation into a local directory
+    boilerplates compose generate authentik --output ~/stacks/authentik
+
+    # Non-interactive with variable overrides
+    boilerplates compose generate traefik --output my-proxy \
+      --var service_name=traefik \
+      --var traefik_enabled=true \
+      --no-interactive
+
+    # Dry run to preview files without writing
+    boilerplates compose generate nginx --dry-run --show-files
+
+    # Upload directly to a remote server
+    boilerplates compose generate nginx \
+      --remote myserver.example.com \
+      --remote-path /opt/stacks/nginx
+    ```
+  </Accordion>
+
+  <Accordion title="<module> validate">
+    **Synopsis**
+
+    ```bash
+    boilerplates <module> validate [<template_id>] \
+      [--path <dir>] \
+      [--verbose/-v] \
+      [--semantic/--no-semantic]
+    ```
+
+    **Description**
+
+    Validates one or all templates for Jinja2 syntax errors, undefined variable references, and (by default) semantic correctness such as valid YAML structure and Docker Compose configuration. Omit `<template_id>` to validate every template in the module.
+
+    **Arguments**
+
+    | Argument | Required | Description |
+    |----------|----------|-------------|
+    | `template_id` | No | ID of a specific template to validate. Omit to validate all templates. |
+
+    **Flags**
+
+    | Flag | Short | Default | Description |
+    |------|-------|---------|-------------|
+    | `--path <dir>` | — | — | Validate templates in a specific directory instead of the configured libraries. |
+    | `--verbose` | `-v` | `false` | Show detailed per-file validation results. |
+    | `--semantic/--no-semantic` | — | `--semantic` | Toggle semantic validation (YAML structure, Docker Compose config checks). |
+
+    <Note>
+      The `compose` module has two additional flags not available on other modules:
+      - `--docker/--no-docker` (default: `--no-docker`) — run `docker compose config` validation on the rendered output. Requires Docker to be installed and running.
+      - `--docker-test-all` — test all variable combinations (minimal, maximal, each toggle). Requires `--docker`.
+    </Note>
+
+    **Examples**
+
+    ```bash
+    # Validate a single template
+    boilerplates compose validate netbox
+
+    # Validate all compose templates with verbose output
+    boilerplates compose validate --verbose
+
+    # Validate without semantic checks
+    boilerplates compose validate netbox --no-semantic
+
+    # Validate with Docker Compose config check
+    boilerplates compose validate nginx --docker
+    ```
+  </Accordion>
+
+  <Accordion title="<module> defaults">
+    **Synopsis**
+
+    ```bash
+    boilerplates <module> defaults <subcommand> [args]
+    ```
+
+    **Description**
+
+    Manages per-module default variable values stored in `~/.config/boilerplates/config.yaml`. Defaults are applied automatically to every `generate` and `show` invocation for the module, reducing repetitive flag usage.
+
+    **Subcommands**
+
+    <Tabs>
+      <Tab title="get">
+        ```bash
+        boilerplates <module> defaults get [<var_name>]
+        ```
+
+        Prints the current default for `<var_name>`, or all defaults for the module when `<var_name>` is omitted.
+
+        ```bash
+        boilerplates compose defaults get
+        boilerplates compose defaults get container_timezone
+        ```
+      </Tab>
+      <Tab title="set">
+        ```bash
+        boilerplates <module> defaults set <var_name> [<value>]
+        ```
+
+        Sets or updates the default value for a variable. If `<value>` is omitted, the CLI prompts for it interactively.
+
+        ```bash
+        boilerplates compose defaults set container_timezone "America/New_York"
+        boilerplates compose defaults set restart_policy "unless-stopped"
+        ```
+      </Tab>
+      <Tab title="rm">
+        ```bash
+        boilerplates <module> defaults rm <var_name>
+        ```
+
+        Removes the stored default for a specific variable.
+
+        ```bash
+        boilerplates compose defaults rm container_timezone
+        ```
+      </Tab>
+      <Tab title="clear">
+        ```bash
+        boilerplates <module> defaults clear [<var_name>] [--force]
+        ```
+
+        Clears all defaults for the module, or only the specified variable when `<var_name>` is provided. Prompts for confirmation unless `--force` is passed.
+
+        ```bash
+        # Clear all compose defaults (with confirmation prompt)
+        boilerplates compose defaults clear
+
+        # Skip confirmation
+        boilerplates compose defaults clear --force
+
+        # Clear a single variable
+        boilerplates compose defaults clear container_timezone
+        ```
+      </Tab>
+      <Tab title="list">
+        ```bash
+        boilerplates <module> defaults list
+        ```
+
+        Displays all stored defaults for the module in YAML format.
+
+        ```bash
+        boilerplates compose defaults list
+        ```
+      </Tab>
+    </Tabs>
+  </Accordion>
+</AccordionGroup>

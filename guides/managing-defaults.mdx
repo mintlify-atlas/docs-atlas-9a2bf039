@@ -1,0 +1,97 @@
+---
+title: "Save default variable values for reuse"
+description: "Store default values for frequently used variables so you don't have to re-enter them each time. Defaults are module-specific and stored in config.yaml."
+---
+
+If you generate templates regularly, you likely type the same values over and over — your timezone, your preferred restart policy, your Traefik network name. Boilerplates lets you save these values as per-module defaults so they are automatically applied every time you run `generate`, whether you are working interactively or not.
+
+## How defaults work
+
+Defaults are stored under your user configuration file at `~/.config/boilerplates/config.yaml`. They are scoped to a specific module — defaults set for `compose` do not affect `terraform`, `helm`, or any other module.
+
+When you run `generate`, Boilerplates applies defaults before showing any interactive prompts. You can still override a default value for a single run using `--var` or `--var-file`.
+
+<Note>
+Defaults are per-module. A default set with `boilerplates compose defaults set` only applies to `compose` templates. If you want the same default for another module, set it separately with the appropriate subcommand (e.g., `boilerplates swarm defaults set`).
+</Note>
+
+## Setting a default
+
+```bash
+boilerplates compose defaults set <key>=<value>
+```
+
+Both `KEY=VALUE` and `KEY VALUE` (space-separated) formats are accepted:
+
+```bash
+boilerplates compose defaults set container_timezone="America/New_York"
+boilerplates compose defaults set restart_policy="unless-stopped"
+```
+
+After setting a default, Boilerplates confirms the stored value and reminds you that it will be used automatically on future generations.
+
+## Getting a default
+
+Retrieve the stored value for a single variable:
+
+```bash
+boilerplates compose defaults get container_timezone
+```
+
+Omit the variable name to see all defaults for the module:
+
+```bash
+boilerplates compose defaults get
+```
+
+## Listing all defaults
+
+`list` prints all stored defaults for the module in a clean tabular format:
+
+```bash
+boilerplates compose defaults list
+```
+
+Example output:
+
+```text
+container_timezone:   America/New_York
+restart_policy:       unless-stopped
+traefik_network:      traefik
+```
+
+## Removing a specific default
+
+Delete a single default by name:
+
+```bash
+boilerplates compose defaults rm container_timezone
+```
+
+## Clearing all defaults
+
+Remove every default for the module at once. Boilerplates displays the full list of values that will be deleted and asks for confirmation before proceeding:
+
+```bash
+boilerplates compose defaults clear
+```
+
+## Where defaults fit in the precedence chain
+
+Defaults you save are applied after template-defined defaults but before any `--var-file` or `--var` flags you pass at the command line:
+
+1. Template defaults (from `template.json`)
+2. **Config defaults** ← your saved values go here
+3. `--var-file` values
+4. `--var` flag values (highest priority)
+
+This means a `--var` flag always wins, so you can temporarily override a saved default for a single run without changing the stored value.
+
+<Tip>
+Good candidates for saved defaults are values that rarely change between deployments:
+
+- **`container_timezone`** — your local timezone (e.g., `Europe/Berlin`)
+- **`restart_policy`** — typically `unless-stopped` or `always`
+- **`traefik_network`** — the name of the Docker network Traefik listens on
+- **`traefik_certresolver`** — your ACME certificate resolver name
+</Tip>

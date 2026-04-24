@@ -1,0 +1,198 @@
+---
+title: "Template variables and sections"
+description: "Variables define the configurable inputs for a template. Sections group variables together, support toggle conditions, and can depend on other sections."
+---
+
+Variables are the configurable inputs that a template exposes to the user. Each variable has a type, an optional default value, and optional constraints that control when it is visible. Variables are organized into named sections, which can be toggled on or off and can declare dependencies on other sections.
+
+## Variable types
+
+| Type | Description |
+|------|-------------|
+| `str` | Plain string (default when no type is specified) |
+| `int` | Integer value |
+| `float` | Floating-point number |
+| `bool` | Boolean; accepts `true`, `false`, `1`, `0`, `yes`, `no`, `on`, `off` |
+| `email` | String validated as a well-formed email address |
+| `url` | String validated as a URL with scheme and host (e.g., `https://example.com`) |
+| `hostname` | Hostname or domain name |
+| `enum` | One value chosen from a fixed list supplied in `options` |
+| `secret` | Sensitive string that is masked in prompts and display output |
+
+## Variable properties
+
+Each variable inside a section's `items` array supports the following fields:
+
+| Property | Description |
+|----------|-------------|
+| `name` | Unique variable identifier (required) |
+| `type` | Variable type from the table above (default: `str`). Use `secret` for passwords and tokens — value is masked in display. |
+| `title` | Short label shown as the interactive prompt text |
+| `description` | Longer description shown in `show` output |
+| `default` | Default value applied when the user provides no input |
+| `required` | When `true`, the variable must have a non-empty value at render time |
+| `options` | List of allowed values; required when `type` is `enum` |
+| `needs` | Visibility constraint — the variable is only shown when the condition is met |
+| `extra` | Additional help text displayed below the prompt |
+| `prompt` | Custom prompt text that overrides `title` |
+
+## Variable precedence
+
+Variable values are resolved through a layered precedence chain. Higher layers override lower ones:
+
+<Steps>
+  <Step title="Module spec (lowest priority)">
+    Default values defined in the module's built-in spec apply to all templates of that kind. For example, the `compose` module defines defaults for `service_name`, `restart_policy`, and other common variables.
+  </Step>
+  <Step title="Template spec">
+    Values defined in `template.json` override the module defaults. A template only needs to specify the properties that differ from the module spec — `type` and `description` can be omitted when they remain unchanged.
+  </Step>
+  <Step title="User config.yaml">
+    Values saved with `boilerplates compose defaults set` override the template spec. These persist across all templates of the same kind.
+  </Step>
+  <Step title="CLI --var flag (highest priority)">
+    Values passed at the command line with `--var KEY=VALUE` override everything else. These are applied once and are not saved.
+  </Step>
+</Steps>
+
+## Sections
+
+Sections group related variables together. In `template.json` each section is an object in the top-level `variables` array:
+
+```json
+{
+  "variables": [
+    {
+      "name": "general",
+      "title": "General",
+      "items": [
+        { "name": "service_name", "type": "str", "title": "Service name" },
+        { "name": "container_timezone", "type": "str", "title": "Timezone", "default": "UTC" }
+      ]
+    }
+  ]
+}
+```
+
+## Toggle sections
+
+A section can be made optional by setting a `toggle` field. The toggle value is the name of a boolean variable that enables or disables the entire section.
+
+```json
+{
+  "name": "ports",
+  "title": "Port Bindings",
+  "toggle": "ports_enabled",
+  "items": [
+    { "name": "http_port", "type": "int", "title": "HTTP port", "default": 80 }
+  ]
+}
+```
+
+When a section has a `toggle`, the CLI **automatically creates** the named boolean variable — you do not need to declare it explicitly in `items`. If the toggle variable evaluates to `false`, the entire section and all its variables are excluded from the render context.
+
+## Section dependencies
+
+A section can declare that it should only appear when another section is enabled, using the `needs` field:
+
+```json
+{
+  "name": "traefik_tls",
+  "title": "Traefik TLS/SSL",
+  "needs": "traefik",
+  "toggle": "traefik_tls_enabled",
+  "items": [
+    { "name": "traefik_tls_certresolver", "type": "str", "title": "Cert resolver", "default": "myresolver" }
+  ]
+}
+```
+
+`needs` accepts either a single section name string or a list of section names. All named sections must be enabled for the dependent section to appear. The CLI validates dependencies at load time and rejects circular, missing, and self-references.
+
+## Variable-level dependencies
+
+Individual variables can also declare visibility constraints using `needs`. The format is `variable_name=expected_value`:
+
+```json
+{ "name": "macvlan_ipv4", "type": "str", "title": "IPv4 address", "needs": "network_mode=macvlan" }
+```
+
+### AND conditions (semicolon-separated)
+
+Use semicolons to require multiple conditions to be true simultaneously:
+
+```
+"needs": "network_mode=macvlan;traefik_enabled=true"
+```
+
+### OR conditions (comma-separated values)
+
+Use commas within a single condition to accept any of several values:
+
+```
+"needs": "network_mode=bridge,macvlan"
+```
+
+### Negation
+
+Use `!=` to show a variable only when a condition is **not** met:
+
+```
+"needs": "network_mode!=host"
+```
+
+## Concrete example with section dependencies
+
+The following spec shows two sections where `traefik_tls` only appears when the `traefik` section is enabled:
+
+```yaml
+spec:
+  traefik:
+    title: Traefik
+    required: false
+    toggle: traefik_enabled
+    vars:
+      traefik_enabled:
+        type: bool
+        default: false
+      traefik_host:
+        type: hostname
+
+  traefik_tls:
+    title: Traefik TLS/SSL
+    needs: traefik
+    toggle: traefik_tls_enabled
+    vars:
+      traefik_tls_enabled:
+        type: bool
+        default: true
+      traefik_tls_certresolver:
+        type: str
+        default: myresolver
+```
+
+When `traefik_enabled` is `false`, the `traefik_tls` section is hidden entirely. When it is `true`, `traefik_tls` becomes visible, and within it `traefik_tls_enabled` controls whether TLS settings are included in the rendered output.
+
+## Autogenerated variables
+
+Setting `config.autogenerated` on a `secret`-type variable tells the CLI to generate a random value at render time when the user leaves the field blank. During the interactive prompt the field shows `(*auto)` as a placeholder to signal that a value will be created automatically.
+
+```json
+{
+  "name": "app_secret_key",
+  "type": "secret",
+  "title": "Application secret key",
+  "config": {
+    "autogenerated": true
+  }
+}
+```
+
+Autogenerated secrets support two generation modes configured via the `config.autogenerated` object:
+
+| Field | Description |
+|-------|-------------|
+| `kind` | `characters` (default) — random alphanumeric; or `base64` — random base64-encoded bytes |
+| `length` | Character length for `characters` mode (default: 32) |
+| `bytes` | Byte count for `base64` mode (default: 32) |
+| `characters` | Explicit list of characters to draw from (characters mode only) |

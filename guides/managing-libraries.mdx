@@ -1,0 +1,108 @@
+---
+title: "Add and manage template libraries"
+description: "Add custom git repositories or local directories as Boilerplates libraries. Manage multiple sources with priority ordering and sync via repo commands."
+---
+
+Boilerplates discovers templates from one or more configured libraries. A library is either a git repository that is cloned and updated locally, or a static directory already on your machine. You can mix and match both types and configure as many as you need.
+
+## The default library
+
+On first run, Boilerplates automatically configures a single default library pointing to the official template collection at `christianlempa/boilerplates-library` on GitHub. This library is synced to `~/.config/boilerplates/libraries/default/` and contains 100+ ready-to-use templates for Docker Compose, Kubernetes, Ansible, Terraform, and more.
+
+## Listing configured libraries
+
+```bash
+boilerplates repo list
+```
+
+The output table shows each library's name, URL or path, branch, directory, type, and current status (`available`, `not found`, or `disabled`). Git libraries and static libraries are distinguished by their type icon.
+
+## Syncing git libraries
+
+Pull the latest changes from all configured git libraries:
+
+```bash
+boilerplates repo update
+```
+
+If a library has not been cloned yet, it is cloned automatically. If the local checkout has diverged from the remote (for example, after a force-push to the upstream repo), Boilerplates replaces it with a clean clone.
+
+To update a specific library by name, pass the library name as an argument:
+
+```bash
+boilerplates repo update default
+```
+
+<Note>
+Git libraries use [sparse-checkout](https://git-scm.com/docs/git-sparse-checkout) so only the template directories inside the configured `directory` path are cloned. This avoids downloading unrelated repository files such as CI configs, READMEs, and test fixtures.
+</Note>
+
+## Adding a library
+
+### Git library
+
+Add a git-backed library by providing a unique name, `--type git`, and `--url`. Use `--directory` to specify which subdirectory inside the repository contains the templates, and `--branch` to pin a specific branch.
+
+```bash
+boilerplates repo add my-templates \
+  --type git \
+  --url https://github.com/user/templates.git \
+  --directory library \
+  --branch main
+```
+
+After adding, Boilerplates immediately clones the repository and makes the templates available. Pass `--no-sync` to skip the initial clone.
+
+### Static (local) library
+
+A static library points to a directory already on your filesystem. Use `--type static` and `--path`. No syncing is needed — Boilerplates reads directly from the directory on every command.
+
+```bash
+boilerplates repo add local --type static --path ~/my-local-templates
+```
+
+Static libraries are shown with a distinct icon in `repo list` and `compose list` output to make their origin immediately clear.
+
+## Removing a library
+
+Remove a library by name. This deletes it from the configuration and removes any locally cloned files:
+
+```bash
+boilerplates repo remove my-templates
+```
+
+Pass `--keep-files` if you want to keep the cloned directory on disk after removing the library from the configuration.
+
+## Library storage
+
+Git libraries are stored under `~/.config/boilerplates/libraries/{name}/`. You can inspect the raw cloned content there, but you should not edit those files manually — changes will be overwritten on the next `repo update`.
+
+## Priority and discovery order
+
+The order in which libraries appear in `~/.config/boilerplates/config.yaml` determines their priority. The first library in the list has the highest priority and is searched first when loading templates.
+
+```yaml
+libraries:
+  - name: default       # Highest priority (searched first)
+    type: git
+    url: https://github.com/user/templates.git
+    branch: main
+    directory: library
+  - name: local         # Lower priority
+    type: static
+    path: ~/my-templates
+```
+
+## Qualified IDs for duplicate templates
+
+If the same template slug exists in more than one library, Boilerplates assigns qualified IDs in the format `slug.library-name` to both copies. You can then target a specific library explicitly:
+
+```bash
+# Uses the highest-priority library
+boilerplates compose show alloy
+
+# Targets the local library specifically
+boilerplates compose show alloy.local
+```
+
+The `compose list` output will show both qualified IDs so you can see all available copies at a glance.

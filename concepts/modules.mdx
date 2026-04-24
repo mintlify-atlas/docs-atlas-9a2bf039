@@ -1,0 +1,118 @@
+---
+title: "Modules: technology-specific template managers"
+description: "Modules are technology-specific plugins that register CLI commands for listing, searching, showing, generating, and validating templates of a given kind."
+---
+
+A module is a self-contained Python class that binds a template `kind` to a set of CLI commands. Every module registers itself with the central registry at startup, and the CLI framework auto-generates a command group for it. Users interact with templates through their module — for example, `boilerplates compose generate nginx` invokes the `compose` module's `generate` command.
+
+## Supported modules
+
+| Module | Kind | Description |
+|--------|------|-------------|
+| `compose` | `compose` | Docker Compose stacks for single-host deployments |
+| `swarm` | `swarm` | Docker Swarm stacks for multi-node clusters |
+| `kubernetes` | `kubernetes` | Kubernetes manifests |
+| `helm` | `helm` | Helm chart templates |
+| `terraform` | `terraform` | Terraform configuration modules |
+| `ansible` | `ansible` | Ansible playbooks and roles |
+| `packer` | `packer` | Packer image build definitions |
+
+<Tip>
+  New modules are discovered automatically — any Python file added to `cli/modules/` that calls `registry.register()` is picked up at startup without touching any other file. Additional modules may be added in future releases as the project grows.
+</Tip>
+
+## Standard commands
+
+Every module exposes the same set of commands. Swap `compose` for any other module name:
+
+| Command | Description |
+|---------|-------------|
+| `list` | List all templates available in configured libraries |
+| `search <query>` | Search templates by ID substring |
+| `show <id>` | Display template metadata, variables, and file structure |
+| `generate <id>` | Render a template and write output files |
+| `validate [id]` | Validate Jinja2 syntax and (optionally) semantic correctness |
+| `defaults` | Manage saved default values for this module's variables |
+
+### The defaults sub-command
+
+`defaults` is itself a command group with the following sub-commands:
+
+| Sub-command | Description |
+|-------------|-------------|
+| `get [var]` | Print the saved default for a variable, or all defaults |
+| `set <var> <value>` | Save a default value that applies to all templates of this kind |
+| `rm <var>` | Remove the saved default for a specific variable |
+| `clear` | Remove all saved defaults for this module |
+| `list` | Display all defaults in YAML format |
+
+```bash
+# Save a timezone default for all compose templates
+boilerplates compose defaults set container_timezone="America/New_York"
+
+# View all saved compose defaults
+boilerplates compose defaults list
+
+# Remove a single default
+boilerplates compose defaults rm container_timezone
+```
+
+## Module auto-discovery and registration
+
+Modules are loaded without any manual wiring. The startup sequence is:
+
+<Steps>
+  <Step title="Discovery">
+    `cli/__main__.py` scans all Python files inside `cli/modules/` and imports each one.
+  </Step>
+  <Step title="Registration">
+    Each module file calls `registry.register(ModuleClass)` at module level. The registry stores the class in a central dictionary keyed by `module.name`.
+  </Step>
+  <Step title="Storage">
+    The registry validates that the class implements the `Module` interface and stores it.
+  </Step>
+  <Step title="Command generation">
+    For each registered module, the CLI framework creates a Typer sub-application with all standard commands and mounts it under the module's `name`.
+  </Step>
+  <Step title="Instantiation">
+    Module instances are created on-demand when the user runs a command — not at startup.
+  </Step>
+</Steps>
+
+## Module architecture
+
+Every module is a subclass of `Module` from `cli/core/module/base_module.py`. The minimum required class attributes are `name` and `description`. Calling `registry.register()` at the bottom of the file is all that is needed to make it discoverable.
+
+```python
+# cli/modules/mymodule.py
+from cli.core.module import Module
+from cli.core.registry import registry
+
+
+class MyModule(Module):
+    name = "mymodule"
+    description = "Manage My Infrastructure templates"
+
+
+registry.register(MyModule)
+```
+
+The base `Module` class provides all standard command implementations. A module that needs extra behavior — such as the `compose` module's Docker-based validation — can override individual methods:
+
+```python
+class ComposeModule(Module):
+    name = "compose"
+    description = "Manage Docker Compose configurations"
+
+    def validate(self, template_id=None, *, path=None, verbose=False,
+                 semantic=True, docker=False, docker_test_all=False) -> None:
+        """Extended validation with optional Docker Compose config check."""
+        validate_templates(self, template_id, path, verbose, semantic)
+        if docker and (template_id or path):
+            run_docker_validation(self, template_id, path, docker_test_all, verbose)
+
+
+registry.register(ComposeModule)
+```
+
+Modules can also be packages (directories with `__init__.py`) rather than single files. This is useful when a module needs to split logic across multiple files, as the `compose` module does with its `validate.py` helper.

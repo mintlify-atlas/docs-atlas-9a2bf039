@@ -1,0 +1,82 @@
+---
+title: "Boilerplates: infrastructure templates for homelabs"
+description: "Boilerplates is a free, open-source CLI for managing reusable infrastructure templates for Docker Compose, Kubernetes, Terraform, Ansible, Helm, and more."
+---
+
+Boilerplates is a free and open-source CLI tool that lets you create, manage, and render reusable infrastructure templates for homelabs and self-hosted environments. Instead of rewriting Docker Compose files, Kubernetes manifests, or Terraform configs from scratch, you define them once as parameterized templates and generate environment-specific configurations with a single command.
+
+The CLI connects to git-backed template libraries (including the official [boilerplates-library](https://github.com/ChristianLempa/boilerplates-library) with 100+ presets), guides you through variable configuration interactively, and writes the rendered files to a local directory or remote server over SSH.
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install the Boilerplates CLI using the automated installer script, pipx, or NixOS flakes.
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Generate your first Docker Compose template in under five minutes.
+  </Card>
+  <Card title="Core Concepts" icon="book" href="/concepts/templates">
+    Understand templates, libraries, variables, and modules before diving in.
+  </Card>
+  <Card title="Command Reference" icon="terminal" href="/reference/command-reference">
+    Full reference for every CLI command, subcommand, and flag.
+  </Card>
+</CardGroup>
+
+## How it works
+
+Boilerplates uses a *Jinja2-like* templating syntax with custom delimiters (`<< >>` for variables, `<% %>` for blocks, `<# #>` for comments). Templates live in git-backed libraries and are discovered automatically when you run any CLI command.
+
+<Steps>
+  <Step title="Install the CLI">
+    Run the one-line installer to get the `boilerplates` command available in your terminal.
+
+    ```bash
+    curl -fsSL https://raw.githubusercontent.com/christianlempa/boilerplates/main/scripts/install.sh | bash
+    ```
+  </Step>
+  <Step title="Update your template library">
+    Pull the latest templates from the official library repository.
+
+    ```bash
+    boilerplates repo update
+    ```
+  </Step>
+  <Step title="Browse available templates">
+    List templates for any supported technology — Docker Compose, Kubernetes, Terraform, and more.
+
+    ```bash
+    boilerplates compose list
+    ```
+  </Step>
+  <Step title="Generate a template">
+    Pick a template, answer the interactive prompts, and get a ready-to-use configuration file in seconds.
+
+    ```bash
+    boilerplates compose generate nginx --output my-nginx
+    ```
+  </Step>
+</Steps>
+
+## Supported technologies
+
+Boilerplates includes modules for every major self-hosted infrastructure tool:
+
+| Module | Description |
+|--------|-------------|
+| `compose` | Docker Compose stacks |
+| `swarm` | Docker Swarm services |
+| `kubernetes` | Kubernetes manifests |
+| `helm` | Helm charts |
+| `terraform` | Terraform configurations |
+| `ansible` | Ansible playbooks |
+| `packer` | Packer build templates |
+
+## Key features
+
+- **100+ template presets** in the official library covering popular self-hosted apps
+- **Interactive guided wizard** that prompts only for the variables your chosen template uses
+- **Conditional variables and sections** that appear or disappear based on other variable values
+- **Git-backed libraries** — add any public or private repository as a template source
+- **Remote deployment** — generate directly to a remote server over SSH with `--remote`
+- **Non-interactive mode** — fully scriptable with `--var` flags and `--var-file` YAML files
+- **Semantic validation** — rendered Docker Compose files are validated for correctness before writing

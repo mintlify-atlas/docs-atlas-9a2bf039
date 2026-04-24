@@ -1,0 +1,91 @@
+---
+title: "Run Boilerplates without interactive prompts"
+description: "Use --no-interactive with --var flags or a var-file to generate templates fully non-interactively, ideal for CI/CD pipelines and automation scripts."
+---
+
+By default, `generate` walks you through each template section with interactive prompts. In automation contexts — CI/CD pipelines, shell scripts, provisioning tools — you want generation to complete without waiting for user input. The `--no-interactive` flag disables all prompts and resolves every variable from defaults or explicit overrides instead.
+
+## The `--no-interactive` flag
+
+Pass `--no-interactive` (or `-n`) to skip every prompt. Boilerplates uses the following sources to fill in variable values, in order of increasing priority:
+
+1. Template defaults (from `template.json`)
+2. Config defaults (from `~/.config/boilerplates/config.yaml`)
+3. `--var-file` values
+4. `--var` flag values (highest priority)
+
+Any variable that is not covered by one of these sources receives an empty value.
+
+<Warning>
+Required variables with no default and no supplied value will produce empty strings in the rendered output. This can result in invalid or broken configuration files. Always verify that all required variables are either covered by a saved default, a var-file, or an explicit `--var` flag before running non-interactively in production.
+</Warning>
+
+## Supplying values with `--var`
+
+Pass individual variable overrides directly on the command line. The flag is repeatable:
+
+```bash
+boilerplates compose generate traefik --output my-proxy \
+  --var service_name=traefik \
+  --var traefik_enabled=true \
+  --var traefik_host=proxy.example.com \
+  --no-interactive
+```
+
+This is the approach shown in the [Quick Start](/quickstart) and is well-suited to one-off runs or when you want the full command visible in a script.
+
+## Supplying values with `--var-file`
+
+For templates with many variables, maintain a YAML file and pass it with `--var-file` (or `-f`). This keeps your commands short and your variable sets version-controlled alongside your infrastructure code.
+
+```bash
+boilerplates compose generate traefik \
+  --output my-proxy \
+  --var-file ./vars/traefik.yaml \
+  --no-interactive
+```
+
+### Var-file format
+
+The file is a flat YAML mapping of variable names to their values:
+
+```yaml
+service_name: traefik
+traefik_enabled: true
+traefik_host: proxy.example.com
+container_timezone: Europe/Berlin
+restart_policy: unless-stopped
+traefik_network: traefik
+```
+
+You can combine `--var-file` with `--var` flags. Individual `--var` flags always take precedence over values in the file, so you can use a shared base file and patch specific values per environment:
+
+```bash
+boilerplates compose generate traefik \
+  --output my-proxy \
+  --var-file ./vars/traefik-base.yaml \
+  --var traefik_host=proxy.staging.example.com \
+  --no-interactive
+```
+
+## CI/CD usage tips
+
+- Store var-files in your repository alongside other infrastructure configuration.
+- Use environment variables in your CI system to inject secrets at pipeline runtime rather than storing sensitive values in var-files.
+- Pin the Boilerplates version in your pipeline to avoid unexpected changes from upstream library updates.
+- Run `repo update` as an explicit step before `generate` so you always work from the latest library revision.
+
+<Tip>
+Before using a non-interactive command in a real pipeline, run the same command with `--dry-run` to verify the rendered output without writing any files:
+
+```bash
+boilerplates compose generate traefik \
+  --output my-proxy \
+  --var-file ./vars/traefik.yaml \
+  --no-interactive \
+  --dry-run \
+  --show-files
+```
+
+This prints every file that would be written so you can catch missing or empty variables before they reach a live environment.
+</Tip>

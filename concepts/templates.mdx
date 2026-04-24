@@ -1,0 +1,144 @@
+---
+title: "What is a template?"
+description: "Templates in Boilerplates are versioned directories with a template.json manifest and Jinja2 files that render into ready-to-deploy infrastructure configs."
+---
+
+A template is a directory that contains a `template.json` manifest, a `files/` subdirectory with renderable content, and any static assets needed to produce a complete, environment-specific configuration. When you run `generate`, the CLI reads the manifest, collects variable values through an interactive prompt or CLI flags, renders every Jinja2 file, and writes the result to your chosen output directory.
+
+## Directory structure
+
+Every template must follow this layout:
+
+```
+my-service/
+├── template.json       # Manifest: slug, kind, metadata, variables
+└── files/
+    ├── docker-compose.yml.j2   # Jinja2 template — .j2 is stripped in output
+    ├── .env.j2
+    └── static-readme.md        # Non-.j2 files are copied as-is
+```
+
+| Path | Purpose |
+|------|---------|
+| `template.json` | Declares the template slug, kind, metadata, and variable groups |
+| `files/` | Root for all renderable and static content |
+| `*.j2` files | Rendered through Jinja2; the `.j2` extension is removed in the output |
+| Static files | Copied verbatim; no rendering applied |
+
+## The template.json manifest
+
+The manifest is the single source of truth for a template. It declares the template's identity, metadata, and all configurable inputs.
+
+```json
+{
+  "slug": "my-service",
+  "kind": "compose",
+  "metadata": {
+    "name": "My Service Template",
+    "description": "A template for a self-hosted service.",
+    "author": "Your Name",
+    "date": "2024-01-01",
+    "version": {
+      "name": "v1.0.0"
+    }
+  },
+  "variables": [
+    {
+      "name": "general",
+      "title": "General",
+      "items": [
+        {
+          "name": "service_name",
+          "type": "str",
+          "title": "Service name"
+        }
+      ]
+    }
+  ]
+}
+```
+
+### Version metadata
+
+The `metadata.version` field is a structured object that separates the user-facing version label from upstream dependency tracking information. All fields are optional:
+
+| Field | Description |
+|-------|-------------|
+| `name` | User-facing version label (e.g., `v1.0.0`) |
+| `source_dep_name` | Name of the upstream dependency this template tracks |
+| `source_dep_version` | Version of that upstream dependency |
+| `source_dep_digest` | Digest/hash of the upstream source |
+| `upstream_ref` | Reference to the upstream commit or tag |
+| `notes` | Free-form release notes |
+
+## Template kinds
+
+The `kind` field maps a template to the module that manages it. The following kinds are supported:
+
+<CardGroup cols={2}>
+  <Card title="compose" icon="docker">
+    Docker Compose stacks for single-host deployments
+  </Card>
+  <Card title="swarm" icon="server">
+    Docker Swarm stacks for multi-host clusters
+  </Card>
+  <Card title="kubernetes" icon="circle-nodes">
+    Kubernetes manifests and Helm-compatible resources
+  </Card>
+  <Card title="helm" icon="helm">
+    Helm chart templates
+  </Card>
+  <Card title="terraform" icon="terraform">
+    Terraform configuration modules
+  </Card>
+  <Card title="ansible" icon="ansible">
+    Ansible playbooks and roles
+  </Card>
+  <Card title="packer" icon="box">
+    Packer image build definitions
+  </Card>
+</CardGroup>
+
+## How templates are discovered
+
+The `LibraryManager` scans each configured library directory in priority order. It walks the module subdirectory (e.g., `library/compose/`) and treats every folder that contains a `template.json` file as a template. The `slug` field in the manifest becomes the template's canonical ID; if no slug is present the directory name is used as a fallback.
+
+When the same template ID appears in more than one library the CLI assigns qualified IDs — for example `alloy.default` and `alloy.local` — so both can coexist. See [Template libraries](/concepts/libraries) for details on library priority and duplicate handling.
+
+## Template rendering flow
+
+When you run `generate`, the CLI executes the following pipeline:
+
+<Steps>
+  <Step title="Discovery">
+    `LibraryManager` finds template directories that contain `template.json`.
+  </Step>
+  <Step title="Parsing">
+    The `Template` class loads and validates the manifest. Legacy `template.yaml` / `template.yml` manifests are rejected immediately.
+  </Step>
+  <Step title="Variable merging">
+    Template-level variable definitions are merged with the module spec. Precedence order (lowest to highest): module spec → template spec → user `config.yaml` → CLI `--var`.
+  </Step>
+  <Step title="Collection building">
+    A `VariableCollection` is constructed from the merged spec, grouping variables into sections.
+  </Step>
+  <Step title="Dependency resolution">
+    Sections are topologically sorted based on their `needs` constraints so that dependencies are always prompted and processed before their dependents.
+  </Step>
+  <Step title="Variable resolution">
+    Variables with `needs` constraints are evaluated for visibility. Variables in disabled or unsatisfied sections are excluded from the render context.
+  </Step>
+  <Step title="Jinja2 rendering">
+    Each file under `files/` is rendered using the custom delimiter set: `<< >>` for variables, `<% %>` for blocks, and `<# #>` for comments. Files without the `.j2` extension are copied as-is.
+  </Step>
+  <Step title="Sanitization">
+    Rendered output is normalized: trailing whitespace is stripped, consecutive blank lines are collapsed to one, and a single trailing newline is ensured.
+  </Step>
+  <Step title="Validation">
+    Optional semantic validation runs on the rendered output. For Docker Compose templates this includes YAML structure and `docker compose config` checks.
+  </Step>
+</Steps>
+
+<Warning>
+  Boilerplates `0.2.0` introduced a breaking change to the template format. Legacy `template.yaml` and `template.yml` manifests are no longer supported, and the old default Jinja2 delimiters (`{{ }}`, `{% %}`, `{# #}`) are rejected. All templates must use `template.json`, place renderable content inside `files/`, and use the custom delimiters `<< >>`, `<% %>`, and `<# #>`.
+</Warning>

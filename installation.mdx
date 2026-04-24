@@ -1,0 +1,138 @@
+---
+title: "Install the Boilerplates CLI"
+description: "Install the Boilerplates CLI on Linux, macOS, or NixOS using the automated installer script, pipx, or a Nix flake. Requires Python 3.9+."
+---
+
+This page covers every supported way to install the Boilerplates CLI on your machine. The automated installer script is the fastest path for most users; manual pipx and NixOS flake options are available for environments where you need more control.
+
+## Prerequisites
+
+Before installing, make sure you have the following available:
+
+- **Python 3.9 or later** — required by the CLI runtime
+- **git** — used to sync template libraries from remote repositories
+- **pipx** — used to install the CLI into an isolated Python environment (the automated installer can install this for you)
+
+## Installation methods
+
+<Tabs>
+  <Tab title="Automated installer script">
+    The easiest way to install is via the one-line installer script. It automatically detects your operating system, installs any missing dependencies (Python, git, pipx), and installs the `boilerplates` command into a pipx-managed isolated environment.
+
+    ```bash
+    curl -fsSL https://raw.githubusercontent.com/christianlempa/boilerplates/main/scripts/install.sh | bash
+    ```
+
+    <Note>
+      The installer uses `pipx` internally, which keeps the CLI and its dependencies in an isolated virtual environment separate from your system Python. This prevents version conflicts with other Python tools you may have installed.
+    </Note>
+
+    After installation, the `boilerplates` command is added to your PATH. If your shell does not pick it up immediately, restart your terminal or run `pipx ensurepath` and open a new shell session.
+  </Tab>
+
+  <Tab title="Manual pipx install">
+    If you already have `pipx` installed, you can install the Boilerplates CLI directly from PyPI:
+
+    ```bash
+    pipx install boilerplates
+    ```
+
+    To install from source instead (for example, to test a local development build):
+
+    <Steps>
+      <Step title="Clone the repository">
+        ```bash
+        git clone https://github.com/christianlempa/boilerplates.git
+        cd boilerplates
+        ```
+      </Step>
+      <Step title="Install with pipx">
+        ```bash
+        pipx install .
+        ```
+      </Step>
+    </Steps>
+
+    <Note>
+      Using `pipx` rather than `pip install --user` ensures the CLI's dependencies are fully isolated and won't conflict with other packages on your system.
+    </Note>
+  </Tab>
+
+  <Tab title="NixOS / Nix flakes">
+    The repository ships a `flake.nix` that exposes the CLI as a Nix package. You can run it once without installing, add it to your profile, or declare it as a flake input in your NixOS configuration.
+
+    **Run without installing:**
+
+    ```bash
+    nix run github:christianlempa/boilerplates -- --help
+    ```
+
+    **Install to your Nix profile:**
+
+    ```bash
+    nix profile install github:christianlempa/boilerplates
+    ```
+
+    **Use in a temporary shell:**
+
+    ```bash
+    nix shell github:christianlempa/boilerplates
+    ```
+
+    **Declare as a flake input in your NixOS configuration:**
+
+    ```nix
+    {
+      inputs.boilerplates.url = "github:christianlempa/boilerplates";
+
+      outputs = { self, nixpkgs, boilerplates }: {
+        # Use boilerplates.packages.${system}.default
+      };
+    }
+    ```
+  </Tab>
+
+  <Tab title="Specific version">
+    To pin a specific release instead of installing the latest, pass the `--version` flag to the installer script:
+
+    ```bash
+    curl -fsSL https://raw.githubusercontent.com/christianlempa/boilerplates/main/scripts/install.sh | bash -s -- --version v1.2.3
+    ```
+
+    Replace `v1.2.3` with any tag from the [GitHub releases page](https://github.com/ChristianLempa/boilerplates/releases).
+  </Tab>
+</Tabs>
+
+## Verify the installation
+
+After installation, confirm that the `boilerplates` command is available and reports the expected version:
+
+```bash
+boilerplates --version
+```
+
+You should see output similar to:
+
+```
+boilerplates, version 0.2.0-2
+```
+
+To explore all available commands:
+
+```bash
+boilerplates --help
+```
+
+## Uninstalling
+
+To remove the CLI installed via pipx:
+
+```bash
+pipx uninstall boilerplates
+```
+
+For Nix profile installations, run:
+
+```bash
+nix profile remove boilerplates
+```

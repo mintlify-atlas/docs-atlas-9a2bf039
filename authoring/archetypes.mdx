@@ -1,0 +1,171 @@
+---
+title: "Archetypes: reusable template building blocks"
+description: "Archetypes are standardized Jinja2 snippets for common infrastructure patterns. Use them as building blocks when authoring templates and validate coverage."
+---
+
+Archetypes are modular, pre-tested Jinja2 snippets that represent specific infrastructure configuration sections — things like Traefik label sets, Docker volume definitions, port mappings, and network configurations. Instead of writing these patterns from scratch (and potentially introducing subtle inconsistencies), you can browse the available archetypes, preview them with different variable values, and copy the relevant ones into your template as a starting point.
+
+## What archetypes solve
+
+When many templates share the same structural patterns, inconsistencies creep in over time — a Traefik label formatted slightly differently here, a volume definition missing `driver: local` there. Archetypes address this by providing a single canonical implementation of each pattern that all templates can derive from and that the validation tooling can measure coverage against.
+
+Archetypes serve two purposes:
+
+1. **Template development** — Browse, preview, and copy standardized building blocks rather than writing common patterns from scratch.
+2. **Quality assurance** — Validate existing templates to measure how closely they follow established archetype patterns and identify drift.
+
+## Archetype directory structure
+
+Each module has its own archetype directory containing `.j2` snippet files:
+
+```
+archetypes/
+  compose/
+    traefik-labels.j2
+    volumes.j2
+    ports.j2
+    networks.j2
+    ...
+```
+
+The `compose` module is the primary consumer of archetypes. Additional module directories (e.g., `archetypes/swarm/`) follow the same layout.
+
+## Using archetypes when authoring
+
+<Steps>
+  <Step title="List available archetypes">
+    See which archetype components are available for your module:
+
+    ```bash
+    python3 -m archetypes compose list
+    ```
+  </Step>
+  <Step title="Preview an archetype">
+    Render an archetype with its default variable values to understand its structure:
+
+    ```bash
+    python3 -m archetypes compose generate traefik-labels
+    ```
+  </Step>
+  <Step title="Test with variable overrides">
+    Preview the archetype with specific variable values to see how it behaves under different conditions:
+
+    ```bash
+    python3 -m archetypes compose generate traefik-labels \
+      --var traefik_enabled=true \
+      --var traefik_tls_enabled=true
+    ```
+  </Step>
+  <Step title="Copy and customize">
+    Copy the relevant snippet into your template's `files/` directory and customize as needed — hardcode the image version, add service-specific labels, or adjust the variable references to match your template's variable names.
+  </Step>
+</Steps>
+
+<Note>
+  The `generate` command **never writes files**. It always outputs a preview to the terminal only. You must manually copy the content you want into your template.
+</Note>
+
+## Validation with archetypes
+
+The `validate` command compares your templates against archetypes using structural pattern matching. It focuses on Jinja2 control flow structure, YAML key shapes, and variable usage patterns — not specific values — so it can detect archetype coverage even when variable names differ between templates.
+
+### Validate all templates
+
+```bash
+python3 -m archetypes compose validate
+```
+
+Outputs a summary table with exact, high, partial, and none counts plus an overall coverage percentage for every template.
+
+### Validate a single template
+
+```bash
+python3 -m archetypes compose validate whoami
+```
+
+Outputs a detailed breakdown showing the status, similarity percentage, and matching file for each individual archetype against the specified template.
+
+### Coverage scores
+
+| Status | Threshold | Meaning |
+|--------|-----------|---------|
+| **exact** | ≥ 95% | Template closely follows the archetype pattern |
+| **high** | ≥ 70% | Template largely follows the pattern with minor variations |
+| **partial** | ≥ 30% | Template uses some of the pattern but diverges significantly |
+| **none** | < 30% | Template does not use this archetype pattern |
+
+Coverage is calculated as `(exact + high matches) / total archetypes`. Use this metric to identify templates that have drifted from established patterns or that could benefit from alignment.
+
+<Tip>
+  Use the `--library` flag to validate templates stored in a custom location rather than the configured library:
+
+  ```bash
+  python3 -m archetypes compose validate --library /path/to/my-templates
+  ```
+
+  This is useful for validating templates in a local development directory before adding them to a git-backed library.
+</Tip>
+
+## Advanced pattern matching
+
+Archetypes support special annotations that make pattern matching flexible enough to detect structural similarities even when specific values differ between templates.
+
+### Wildcard placeholders
+
+Use these inside archetype files to match any value of the given type:
+
+| Placeholder | Matches |
+|-------------|---------|
+| `__ANY__` | Any value |
+| `__ANYSTR__` | Any string value |
+| `__ANYINT__` | Any integer value |
+| `__ANYBOOL__` | Any boolean value |
+
+### Repeat markers
+
+Use repeat markers when a structural pattern can appear one or more times:
+
+```yaml
+volumes:
+  {# @repeat-start #}
+  __ANY__:
+    driver: local
+  {# @repeat-end #}
+```
+
+This archetype matches any number of named volumes that use `driver: local`, regardless of the specific volume names used in the template.
+
+### Optional markers
+
+Use optional markers when a block of content may or may not be present:
+
+```yaml
+{# @optional-start #}
+    ports:
+      - "__ANYSTR__"
+{# @optional-end #}
+```
+
+The validator treats the enclosed block as optional — its absence does not reduce the similarity score.
+
+## Template development workflow
+
+The recommended workflow when authoring a new template from archetypes:
+
+<Steps>
+  <Step title="Discover">
+    Run `python3 -m archetypes compose list` to see what building blocks are available for your module.
+  </Step>
+  <Step title="Review">
+    Preview relevant archetypes with `generate` to understand their structure and variable usage.
+  </Step>
+  <Step title="Copy">
+    Copy the archetype snippets that apply to your service into the appropriate `.j2` files under `files/`.
+  </Step>
+  <Step title="Customize">
+    Adjust the copied content: hardcode the image version, change variable names to match your template's manifest, and add any service-specific configuration.
+  </Step>
+  <Step title="Validate">
+    Run `boilerplates compose validate my-template` to check Jinja2 syntax and semantic correctness. Optionally run `python3 -m archetypes compose validate my-template` to review archetype coverage.
+  </Step>
+</Steps>

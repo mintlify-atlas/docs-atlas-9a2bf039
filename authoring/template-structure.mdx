@@ -1,0 +1,203 @@
+---
+title: "Template structure and manifest format"
+description: "Learn the directory layout and template.json manifest schema for authoring new Boilerplates templates, including kind, metadata, and variable sections."
+---
+
+Every Boilerplates template is a self-contained directory with a required manifest file and a `files/` subdirectory containing the renderable content. Understanding this layout is the first step to authoring your own templates.
+
+<Warning>
+  **Breaking change in v0.2.0.** Templates must use `template.json` as the manifest filename, place all renderable files inside a `files/` subdirectory, and use the custom Jinja2 delimiters (`<< >>`, `<% %>`, `<# #>`). Legacy `template.yaml` / `template.yml` manifests and standard Jinja2 delimiters (`{{ }}`, `{% %}`, `{# #}`) are rejected at load time.
+</Warning>
+
+## Directory layout
+
+A minimal, valid template looks like this:
+
+```
+my-template/
+  template.json        ← required manifest
+  files/               ← required: all renderable content goes here
+    docker-compose.j2  ← rendered by Jinja2, .j2 extension removed in output
+    .env.j2            ← rendered by Jinja2, .j2 extension removed in output
+    nginx.conf         ← static file, copied as-is
+```
+
+The `template.json` manifest is the only required file at the top level. The `files/` directory must exist and contain at least one file. Any file ending in `.j2` is rendered through Jinja2; all other files are copied without modification.
+
+## template.json schema
+
+The manifest is a JSON object with four required top-level fields:
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `slug` | string | No | Canonical template ID used by the CLI. Defaults to the directory name. |
+| `kind` | string | Yes | Technology module: `compose`, `swarm`, `kubernetes`, `helm`, `terraform`, `ansible`, or `packer`. |
+| `metadata` | object | Yes | Human-readable metadata about the template. |
+| `variables` | array | Yes | Ordered list of variable sections with their items. |
+
+### metadata object
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | string | Display name shown in `list` and `show` output. |
+| `description` | string | Short description of what the template produces. |
+| `author` | string | Template author name. |
+| `date` | string | Creation or last-updated date in `YYYY-MM-DD` format. |
+| `version` | object | Structured version metadata (see below). |
+
+### version object
+
+The `metadata.version` field separates the user-facing label from upstream dependency tracking. All subfields are optional:
+
+| Field | Description |
+|-------|-------------|
+| `name` | User-facing version label, e.g., `"v1.2.0"`. |
+| `source_dep_name` | Name of the upstream dependency this template tracks (e.g., `"nginx"`). |
+| `source_dep_version` | Upstream dependency version pinned by this template. |
+| `source_dep_digest` | Content digest of the upstream artifact for integrity verification. |
+| `upstream_ref` | Git ref or release tag of the upstream source. |
+| `notes` | Release notes or change summary for this template version. |
+
+### variables array
+
+Each entry in `variables` represents a section of related settings presented together during the interactive prompt:
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | Yes | Unique section key used internally. |
+| `title` | string | Yes | Section heading shown in the prompt. |
+| `description` | string | No | Optional subtitle shown below the heading. |
+| `toggle` | string | No | Variable name that enables or disables this section. |
+| `needs` | string or array | No | Section dependency — only shown when the referenced section is enabled. |
+| `items` | array | Yes | List of variable definitions (see [Variable and section reference](/authoring/variable-reference)). |
+
+## Full template.json example
+
+```json
+{
+  "slug": "my-service",
+  "kind": "compose",
+  "metadata": {
+    "name": "My Service Template",
+    "description": "A template for a self-hosted service.",
+    "author": "Your Name",
+    "date": "2024-01-01",
+    "version": {
+      "name": "v1.0.0",
+      "source_dep_name": "my-service",
+      "source_dep_version": "2.5.1"
+    }
+  },
+  "variables": [
+    {
+      "name": "general",
+      "title": "General",
+      "items": [
+        {
+          "name": "service_name",
+          "type": "str",
+          "title": "Service name",
+          "default": "my-service"
+        }
+      ]
+    },
+    {
+      "name": "traefik",
+      "title": "Traefik",
+      "toggle": "traefik_enabled",
+      "items": [
+        {
+          "name": "traefik_enabled",
+          "type": "bool",
+          "title": "Enable Traefik reverse proxy",
+          "default": false
+        },
+        {
+          "name": "traefik_host",
+          "type": "hostname",
+          "title": "Public hostname"
+        }
+      ]
+    }
+  ]
+}
+```
+
+## Supported kinds
+
+The `kind` field must match one of the registered CLI modules:
+
+| Kind | Description |
+|------|-------------|
+| `compose` | Docker Compose stacks |
+| `swarm` | Docker Swarm services |
+| `kubernetes` | Kubernetes manifests |
+| `helm` | Helm charts |
+| `terraform` | Terraform configurations |
+| `ansible` | Ansible playbooks |
+| `packer` | Packer build templates |
+
+## Files directory behaviour
+
+- **`.j2` files** — Processed through the Jinja2 engine. The `.j2` extension is stripped in the output, so `docker-compose.j2` becomes `docker-compose.yml` in the destination directory.
+- **Static files** — Any file without the `.j2` extension is copied to the output directory unchanged.
+- **Subdirectories** — Nested directories under `files/` are preserved in the output. Templates can use `<% include %>` to compose snippets from other `.j2` files within `files/`.
+
+## Sanitization rules
+
+Rendered output is automatically normalized before being written to disk:
+
+- Trailing whitespace is stripped from every line.
+- Consecutive blank lines are collapsed to a single blank line.
+- Leading blank lines are removed.
+- A single trailing newline is guaranteed at the end of every file.
+
+## Application versions
+
+<Note>
+  Application and image versions must be hardcoded directly in template files (for example, `image: nginx:1.25.3`). Do not create template variables for version strings. This ensures templates are tested against known, specific versions and prevents version mismatch bugs. Update the template file directly when you need to pin a new upstream release.
+</Note>
+
+## Minimal working template
+
+The following is the smallest valid template that the CLI will accept:
+
+**`my-template/template.json`**
+
+```json
+{
+  "slug": "my-template",
+  "kind": "compose",
+  "metadata": {
+    "name": "My Template",
+    "version": {
+      "name": "v1.0.0"
+    }
+  },
+  "variables": [
+    {
+      "name": "general",
+      "title": "General",
+      "items": [
+        {
+          "name": "service_name",
+          "type": "str",
+          "title": "Service name",
+          "default": "my-app"
+        }
+      ]
+    }
+  ]
+}
+```
+
+**`my-template/files/docker-compose.j2`**
+
+```yaml
+services:
+  << service_name >>:
+    image: my-app:1.0.0
+    restart: unless-stopped
+```
+
+Run `boilerplates compose generate my-template --output ./output` to render the template into the `output/` directory.

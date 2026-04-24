@@ -1,0 +1,115 @@
+---
+title: "Template libraries and repositories"
+description: "Boilerplates uses git-backed and local static libraries to store and discover templates. Libraries can be added, removed, and synced with the repo commands."
+---
+
+A library is a directory tree that the CLI scans to discover templates. Libraries can be synced from a remote Git repository or pointed at a local path on disk. You can configure multiple libraries at once, and the order in which they appear in your configuration determines which one wins when the same template ID exists in more than one place.
+
+## Library types
+
+Boilerplates supports two library types:
+
+<CardGroup cols={2}>
+  <Card title="git" icon="github">
+    Cloned from a remote Git repository and stored locally under `~/.config/boilerplates/libraries/{name}/`. Run `boilerplates repo update` to pull the latest changes. The CLI uses sparse-checkout to clone only the template subdirectory, keeping the local footprint small.
+  </Card>
+  <Card title="static" icon="folder">
+    A local directory on disk that you manage yourself. Useful for private or work-in-progress templates that you do not want to commit to a remote repository. Specify the path in your config and the CLI reads directly from it.
+  </Card>
+</CardGroup>
+
+## Default library
+
+The default installation ships with a single git library that points to the official `christianlempa/boilerplates-library` repository on GitHub. This library contains 100+ ready-to-use templates for Docker Compose, Swarm, Kubernetes, Terraform, Ansible, Helm, and Packer.
+
+## Storage location
+
+Git libraries are stored under:
+
+```
+~/.config/boilerplates/libraries/{name}/
+```
+
+The user configuration file that lists all libraries lives at:
+
+```
+~/.config/boilerplates/config.yaml
+```
+
+## Sparse-checkout
+
+When syncing a git library, Boilerplates uses Git sparse-checkout to clone only the template directories rather than the entire repository history and file tree. This keeps the local cache small even when the upstream repository is large.
+
+## Library configuration
+
+Libraries are declared in `~/.config/boilerplates/config.yaml` as an ordered list. The first entry has the highest priority.
+
+```yaml
+libraries:
+  - name: default       # Highest priority (checked first)
+    type: git
+    url: https://github.com/user/templates.git
+    branch: main
+    directory: library
+  - name: local         # Lower priority
+    type: static
+    path: ~/my-templates
+    url: ''             # Backward-compatibility fields (required by older CLI versions)
+    branch: main
+    directory: .
+```
+
+### git library fields
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `name` | Yes | Unique identifier for this library |
+| `type` | Yes | Must be `git` |
+| `url` | Yes | HTTPS clone URL of the repository |
+| `branch` | Yes | Branch to track |
+| `directory` | Yes | Subdirectory inside the repository that contains module folders |
+
+### static library fields
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `name` | Yes | Unique identifier for this library |
+| `type` | Yes | Must be `static` |
+| `path` | Yes | Absolute or config-relative path to the template root |
+
+<Note>
+  Static library entries include dummy `url`, `branch`, and `directory` fields for backward compatibility with older CLI versions that expect those keys to be present. They have no effect for `static` libraries.
+</Note>
+
+## Library priority
+
+When you run a command such as `compose show alloy`, the CLI searches libraries from highest priority to lowest. The first library that contains a matching template wins. Priority is determined by the order of entries in `config.yaml`: the first entry has the highest priority.
+
+## Duplicate handling
+
+If the same template ID appears in more than one library, the CLI assigns qualified IDs using the format `template_id.library_name`:
+
+```bash
+# Without qualification — loads from the highest-priority library
+boilerplates compose show alloy
+
+# With qualification — loads from a specific library
+boilerplates compose show alloy.local
+```
+
+If two templates with the same ID exist within a single library, the CLI raises a `DuplicateTemplateError` and refuses to continue.
+
+## Managing libraries
+
+The `repo` command group lets you add, list, update, and remove libraries. For full usage details see the [Managing libraries](/guides/managing-libraries) guide.
+
+| Command | Description |
+|---------|-------------|
+| `boilerplates repo list` | Show all configured libraries |
+| `boilerplates repo update` | Pull the latest changes for all git libraries |
+| `boilerplates repo add` | Register a new library |
+| `boilerplates repo remove` | Remove a library from the configuration |
+
+<Note>
+  The `library/` directory that appears in the boilerplates source repository is legacy content kept only for backward compatibility with versions older than `0.2.0`. It is not the canonical template library for current releases. The active library for `0.2.0` and later is maintained in the separate `christianlempa/boilerplates-library` GitHub repository.
+</Note>

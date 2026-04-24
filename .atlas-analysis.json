@@ -1,0 +1,87 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "Boilerplates",
+  "projectDescription": "A Python CLI for managing reusable infrastructure templates for Docker Compose, Kubernetes, Terraform, Ansible, Helm, and more — with Jinja2 templating and git-backed libraries.",
+  "theme": "aspen",
+  "primaryColor": "#2563EB",
+  "lightColor": "#3B82F6",
+  "darkColor": "#1D4ED8",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/templates",
+              "concepts/libraries",
+              "concepts/variables",
+              "concepts/modules"
+            ]
+          },
+          {
+            "group": "Using the CLI",
+            "pages": [
+              "guides/listing-and-searching",
+              "guides/generating-templates",
+              "guides/managing-defaults",
+              "guides/managing-libraries",
+              "guides/non-interactive"
+            ]
+          },
+          {
+            "group": "Template Authoring",
+            "pages": [
+              "authoring/template-structure",
+              "authoring/variable-reference",
+              "authoring/jinja2-templating",
+              "authoring/archetypes"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/command-reference",
+              "reference/configuration",
+              "reference/changelog"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "100+ template presets for Docker Compose, Kubernetes, Terraform, Ansible, Helm, Packer, and Swarm",
+    "Jinja2-based templating with custom delimiters (<< >>, <% %>, <# #>)",
+    "Git-backed template libraries with sparse-checkout for efficient syncing",
+    "Interactive guided wizard for variable configuration",
+    "Non-interactive mode with CLI variable overrides and var-file support",
+    "Remote generation via SSH to deploy directly to servers",
+    "Conditional sections and variables via needs/toggle constraints",
+    "Semantic validation for Docker Compose and YAML outputs",
+    "Archetype system for standardized, reusable template building blocks",
+    "NixOS flake support for declarative installation"
+  ],
+  "publicApiSurface": [
+    "boilerplates compose list",
+    "boilerplates compose search <query>",
+    "boilerplates compose show <id>",
+    "boilerplates compose generate <id> [--output] [--remote] [--var] [--var-file] [--no-interactive] [--dry-run]",
+    "boilerplates compose validate [template_id]",
+    "boilerplates compose defaults get|set|rm|clear|list",
+    "boilerplates repo list",
+    "boilerplates repo update",
+    "boilerplates repo add <name> <url>",
+    "boilerplates repo remove <name>",
+    "boilerplates [ansible|helm|kubernetes|packer|swarm|terraform] <subcommand>"
+  ]
+}

@@ -1,0 +1,106 @@
+---
+title: "Changelog"
+description: "Release history for the Boilerplates CLI. Includes new features, breaking changes, bug fixes, and migration notes for each version."
+---
+
+This page summarises the release history for the Boilerplates CLI. Each section covers the notable additions, changes, deprecations, and bug fixes introduced in that release. For the full diff history, see the [CHANGELOG.md](https://github.com/ChristianLempa/boilerplates/blob/main/CHANGELOG.md) file in the repository.
+
+## [Unreleased]
+
+### Added
+
+- `template.json` runtime support with required `files/` directory, custom `<< >>` / `<% %>` / `<# #>` delimiters, and rejection of the legacy `template.yaml` / `.j2` format introduced in `0.2.0` ([#1768](https://github.com/ChristianLempa/boilerplates/issues/1768)).
+- Remote generation destinations via `generate --remote` and `--remote-path`, including SSH host discovery and SCP upload flow ([#1765](https://github.com/ChristianLempa/boilerplates/issues/1765)).
+- Initial dedicated `swarm` module and validation flow as groundwork for the `compose` / `swarm` split in `0.2.0` ([#1766](https://github.com/ChristianLempa/boilerplates/issues/1766)).
+
+### Changed
+
+- Default library migration now rewrites the built-in repository from `christianlempa/boilerplates` to `christianlempa/boilerplates-library`, with startup notices and a legacy `/library` path fallback ([#1762](https://github.com/ChristianLempa/boilerplates/issues/1762)).
+- Variable definitions now use the `secret` type and nested `config` metadata for options, placeholders, sliders, and secret autogeneration across the runtime, schemas, and migrated template specs ([#1767](https://github.com/ChristianLempa/boilerplates/issues/1767)).
+
+<Warning>
+  **Breaking change (Unreleased / 0.2.0):** Templates must use `template.json` with a `files/` subdirectory and the custom Jinja2-like delimiters `<< >>`, `<% %>`, `<# #>`. Legacy `template.yaml` / `template.yml` manifests and `.j2` files are no longer accepted.
+</Warning>
+
+---
+
+## [0.2.0-2] — 2026-04-23
+
+### Fixed
+
+- Release workflow now publishes a tag-matching hotfix source archive (e.g., `boilerplates-0.2.0-2.tar.gz`) even when Python packaging normalises the internal post-release version string.
+
+### Changed
+
+- Clarified `AGENTS.md` guidance around the canonical template library location and required pre-release verification steps.
+
+---
+
+## [0.2.0-1] — 2026-04-23
+
+### Fixed
+
+- Interactive prompts now show and preserve effective defaults loaded from config, var-files, and CLI overrides.
+- `generate --dry-run` no longer prompts for a local versus remote destination when none are provided and now ends with a dry-run-specific success message.
+
+---
+
+## [0.1.2] — 2025-12-11
+
+### Fixed
+
+- Nix flake missing `email-validator` dependency causing build failures ([#1573](https://github.com/ChristianLempa/boilerplates/issues/1573)).
+
+---
+
+## [0.1.0] — 2025-12-10
+
+### Added
+
+- **Variable file support** — `--var-file` flag loads variables from a YAML file for non-interactive deployments ([#1331](https://github.com/ChristianLempa/boilerplates/issues/1331)).
+- **Variable overrides in `show`** — `--var` and `--var-file` flags let you preview variable values before generating ([#1421](https://github.com/ChristianLempa/boilerplates/issues/1421)).
+- **Terraform module** — manage Terraform configurations with schema 1.0 ([#1422](https://github.com/ChristianLempa/boilerplates/issues/1422)).
+- **Kubernetes module** — manage Kubernetes configurations with schema 1.0 ([#1423](https://github.com/ChristianLempa/boilerplates/issues/1423)).
+- **Helm module** — manage Helm charts with schema 1.0 ([#1424](https://github.com/ChristianLempa/boilerplates/issues/1424)).
+- **Ansible module** — manage Ansible playbooks with schema 1.0 ([#1426](https://github.com/ChristianLempa/boilerplates/issues/1426)).
+- **Packer module** — manage Packer templates with schema 1.0 ([#1427](https://github.com/ChristianLempa/boilerplates/issues/1427)).
+- Alphabetically sorted commands in help output with grouped panels: "Template Commands" and "Configuration Commands".
+- **Compose Schema 1.2** improvements:
+  - Port variables (`http`, `https`, `ssh`, `dns`, `dhcp`, `smtp`) — templates only prompt for the ports they use.
+  - Dedicated `volume` section for storage configuration (replaces `swarm_volume_*` variables).
+  - `resources` section for CPU and memory limits.
+  - `traefik_domain` variable for base domain configuration ([#1362](https://github.com/ChristianLempa/boilerplates/issues/1362)).
+  - `database_host` now requires `database_external=true`.
+  - `email_encryption` replaces `email_tls` and `email_ssl` with options: `none`, `ssl`, `tls`.
+- Markdown formatting support for template descriptions and next steps ([#1471](https://github.com/ChristianLempa/boilerplates/issues/1471)).
+- `--output` / `-o` flag for the `generate` command ([#1534](https://github.com/ChristianLempa/boilerplates/issues/1534)).
+- `autogenerated_length` variable property to specify a custom length for auto-generated values (default: 32 characters).
+- Nerd Font icon support with shortcode replacement in template descriptions.
+
+### Changed
+
+- Schema is now managed in JSON for better standardisation and clarity ([#1555](https://github.com/ChristianLempa/boilerplates/issues/1555)).
+- Compose Schema 1.2: removed `traefik_entrypoint` and `traefik_tls_entrypoint` variables.
+- Removed Jinja2 `| default()` filter extraction and merging ([#1410](https://github.com/ChristianLempa/boilerplates/issues/1410)) — all defaults must be defined in template or module specs.
+- Refactored core modules from single files to package structure with specific submodules ([#1364](https://github.com/ChristianLempa/boilerplates/issues/1364)).
+- Improved debug logging for module discovery, registration, and troubleshooting.
+- Simplified dry-run output to show only essential information (files, sizes, status).
+- `validate` command now accepts a template ID as a positional argument (e.g., `compose validate netbox`), consistent with the archetypes command pattern.
+- Sections can no longer be marked as required — only individual variables can be required. Simplifies logic and improves usability.
+- Variables are now optional by default; only variables explicitly marked `required: true` are required. Display shows `(*)` instead of `(required)`.
+
+### Deprecated
+
+<Warning>
+  **Deprecated in 0.1.0:** The positional directory argument for the `generate` command (e.g., `compose generate nginx ./output`) is deprecated in favour of the `--output`/`-o` flag. The positional argument **will be removed in v0.2.0**.
+</Warning>
+
+### Fixed
+
+- `--var` flag now correctly converts boolean and numeric strings to appropriate Python types ([#1522](https://github.com/ChristianLempa/boilerplates/issues/1522)).
+- Empty template files are no longer created during generation ([#1518](https://github.com/ChristianLempa/boilerplates/issues/1518)).
+- Enhanced user confirmation flow for template generation ([#1428](https://github.com/ChristianLempa/boilerplates/issues/1428)).
+
+<Note>
+  **Migration note for 0.1.0:** Switch all `generate` invocations from the positional directory argument to `--output <dir>` before upgrading to 0.2.0 to avoid breakage.
+</Note>
